@@ -1,0 +1,51 @@
+name: Website CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate website
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run website tests
+        run: python -m unittest discover -s tests -v
+
+  docker-build:
+    name: Build Nginx image
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build image (do not publish)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: ni-honey:${{ github.sha }}
+      - name: Save build summary
+        run: |
+          mkdir -p build-report
+          printf 'Commit: %s\nImage: ni-honey:%s\n' "$GITHUB_SHA" "$GITHUB_SHA" > build-report/build.txt
+      - name: Upload build report
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-report
+          path: build-report/build.txt
+          retention-days: 7
